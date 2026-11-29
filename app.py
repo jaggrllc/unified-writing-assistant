@@ -345,7 +345,7 @@ with col2:
                                 },
                             ],
                         )
-                        fact_data = json.loads(verdict.choices.message.content)
+                        fact_data = json.loads(verdict.choices[0].message.content)
                         st.session_state.fact_report = fact_data.get("report", "")
                         st.session_state.fact_suggestion = fact_data.get("revised_document", "")
         with b2:
