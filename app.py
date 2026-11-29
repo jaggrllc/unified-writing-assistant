@@ -81,8 +81,6 @@ def highlight_hemingway(text: str) -> str:
         else:
             html_parts.append(s_marked)
     return " ".join(html_parts)
-
-
 st.title("✍️ All-in-One Writing Studio")
 st.caption("Grammar Checking • Readability Highlighting • Custom Paraphrasing • Fact-Checking")
 
@@ -127,6 +125,7 @@ with col1:
                 mime="application/pdf",
                 use_container_width=True,
             )
+
 with col2:
     st.subheader("Analysis & Rewriting")
     tab_read, tab_gram, tab_para, tab_fact = st.tabs([
@@ -201,7 +200,6 @@ with col2:
                 st.info("**Preview of Readability Improvements:**\n\n" + st.session_state.read_suggestion)
         else:
             st.info("Start typing on the left to see live readability metrics and sentence highlights.")
-
     with tab_gram:
         b1, b2 = st.columns(2)
         with b1:
@@ -302,7 +300,6 @@ with col2:
 
         if st.session_state.para_suggestion:
             st.text_area("Paraphrased Preview:", value=st.session_state.para_suggestion, height=230)
-
     with tab_fact:
         claim = st.text_input("Enter a specific claim from your text to verify via Google Search:")
         b1, b2 = st.columns(2)
@@ -329,38 +326,39 @@ with col2:
                             model="gpt-4o-mini",
                             response_format={"type": "json_object"},
                             messages=[
-{
-"role": "system",
-"content": (
-"You are a fact-checking editor. Compare the user's claim against the search results. "
-"Return a JSON object with two keys: "
-"'report' (markdown stating Supported, Contradicted, or Inconclusive with a brief explanation and links) "
-"and 'revised_document' (the user's full document updated to reflect accurate facts based on the search results)."
-),
-},
-{
-"role": "user",
-"content": (
-f"Claim to check: {claim}\n\n"
-f"Search Results: {json.dumps(sources)}\n\n"
-f"Full Document:\n{st.session_state.doc_text}"
-),
-},
-],
-)
-fact_data = json.loads(verdict.choices[0].message.content)
-st.session_state.fact_report = fact_data.get("report", "")
-st.session_state.fact_suggestion = fact_data.get("revised_document", "")
-with b2:
-st.button(
-"GRAMMARTIZE ME",
-key="gm_fact",
-disabled=not bool(st.session_state.fact_suggestion),
-on_click=apply_to_document,
-args=(st.session_state.fact_suggestion,),
-use_container_width=True,
-)
-if st.session_state.fact_report:
-st.markdown(st.session_state.fact_report)
-with st.expander("Preview Fact-Corrected Document"):
-st.write(st.session_state.fact_suggestion)
+                                {
+                                    "role": "system",
+                                    "content": (
+                                        "You are a fact-checking editor. Compare the user's claim against the search results. "
+                                        "Return a JSON object with two keys: "
+                                        "'report' (markdown stating Supported, Contradicted, or Inconclusive with a brief explanation and links) "
+                                        "and 'revised_document' (the user's full document updated to reflect accurate facts based on the search results)."
+                                    ),
+                                },
+                                {
+                                    "role": "user",
+                                    "content": (
+                                        f"Claim to check: {claim}\n\n"
+                                        f"Search Results: {json.dumps(sources)}\n\n"
+                                        f"Full Document:\n{st.session_state.doc_text}"
+                                    ),
+                                },
+                            ],
+                        )
+                        fact_data = json.loads(verdict.choices.message.content)
+                        st.session_state.fact_report = fact_data.get("report", "")
+                        st.session_state.fact_suggestion = fact_data.get("revised_document", "")
+        with b2:
+            st.button(
+                "GRAMMARTIZE ME",
+                key="gm_fact",
+                disabled=not bool(st.session_state.fact_suggestion),
+                on_click=apply_to_document,
+                args=(st.session_state.fact_suggestion,),
+                use_container_width=True,
+            )
+
+        if st.session_state.fact_report:
+            st.markdown(st.session_state.fact_report)
+            with st.expander("Preview Fact-Corrected Document"):
+                st.write(st.session_state.fact_suggestion)
