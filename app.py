@@ -124,7 +124,7 @@ with col2:
                         "api_key": serpapi_key,
                         "num": 3
                     }
-                    search_res = requests.get("https://serpapi.com", params=search_params).json()
+                    search_res = requests.get("https://serpapi.com/search", params=search_params).json()
                     organic = search_res.get("organic_results", [])
                     sources = [
                         {"title": r.get("title", ""), "link": r.get("link", ""), "snippet": r.get("snippet", "")}
