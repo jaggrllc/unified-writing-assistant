@@ -329,3 +329,38 @@ with col2:
                             model="gpt-4o-mini",
                             response_format={"type": "json_object"},
                             messages=[
+{
+"role": "system",
+"content": (
+"You are a fact-checking editor. Compare the user's claim against the search results. "
+"Return a JSON object with two keys: "
+"'report' (markdown stating Supported, Contradicted, or Inconclusive with a brief explanation and links) "
+"and 'revised_document' (the user's full document updated to reflect accurate facts based on the search results)."
+),
+},
+{
+"role": "user",
+"content": (
+f"Claim to check: {claim}\n\n"
+f"Search Results: {json.dumps(sources)}\n\n"
+f"Full Document:\n{st.session_state.doc_text}"
+),
+},
+],
+)
+fact_data = json.loads(verdict.choices[0].message.content)
+st.session_state.fact_report = fact_data.get("report", "")
+st.session_state.fact_suggestion = fact_data.get("revised_document", "")
+with b2:
+st.button(
+"GRAMMARTIZE ME",
+key="gm_fact",
+disabled=not bool(st.session_state.fact_suggestion),
+on_click=apply_to_document,
+args=(st.session_state.fact_suggestion,),
+use_container_width=True,
+)
+if st.session_state.fact_report:
+st.markdown(st.session_state.fact_report)
+with st.expander("Preview Fact-Corrected Document"):
+st.write(st.session_state.fact_suggestion)
