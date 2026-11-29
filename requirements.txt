@@ -1,0 +1,4 @@
+streamlit
+openai
+textstat
+requests
