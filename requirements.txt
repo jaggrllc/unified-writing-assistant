@@ -2,3 +2,5 @@ streamlit
 openai
 textstat
 requests
+python-docx
+fpdf2
