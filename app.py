@@ -9,10 +9,8 @@ import requests
 import streamlit as st
 import textstat
 
-# --- PAGE CONFIGURATION ---
 st.set_page_config(page_title="All-in-One Writing Studio", layout="wide")
 
-# --- SESSION STATE INITIALIZATION ---
 DEFAULT_STATE = {
     "doc_text": "",
     "read_suggestion": "",
@@ -28,20 +26,17 @@ for key, val in DEFAULT_STATE.items():
 
 
 def apply_to_document(new_text: str):
-    """Callback to instantly overwrite the main editor with improved text."""
-    if new_text.strip():
+    if new_text and new_text.strip():
         st.session_state.doc_text = new_text.strip()
 
 
 def wipe_session_data():
-    """Clears all text, cached AI outputs, and session keys from server memory."""
     for key in list(st.session_state.keys()):
         del st.session_state[key]
     st.cache_data.clear()
     st.cache_resource.clear()
 
 
-# --- HELPER FUNCTIONS: EXPORTS & HIGHLIGHTS ---
 def create_docx(text: str) -> BytesIO:
     doc = Document()
     for paragraph in text.split("\n"):
@@ -57,21 +52,18 @@ def create_pdf(text: str) -> bytes:
     pdf.add_page()
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.set_font("Helvetica", size=11)
-    # Normalize unsupported characters to Latin-1 for standard PDF font compatibility
     safe_text = text.encode("latin-1", "replace").decode("latin-1")
     pdf.multi_cell(0, 7, safe_text)
     return bytes(pdf.output())
 
 
 def highlight_hemingway(text: str) -> str:
-    """Highlights hard-to-read sentences (yellow/red) and -ly adverbs (blue)."""
     sentences = re.split(r"(?<=[.!?])\s+", text.strip())
     html_parts = []
     for s in sentences:
         if not s:
             continue
         word_count = len(re.findall(r"\b\w+\b", s))
-        # Highlight adverbs ending in -ly
         s_marked = re.sub(
             r"\b(\w+ly)\b",
             r"<span style='background-color:#cce5ff; color:#004085; padding:1px 3px; border-radius:3px;'>\1</span>",
@@ -91,11 +83,9 @@ def highlight_hemingway(text: str) -> str:
     return " ".join(html_parts)
 
 
-# --- HEADER ---
 st.title("✍️ All-in-One Writing Studio")
 st.caption("Grammar Checking • Readability Highlighting • Custom Paraphrasing • Fact-Checking")
 
-# --- SIDEBAR: API KEYS & PRIVACY WIPE ---
 with st.sidebar:
     st.header("🔑 API Configuration")
     openai_key = st.text_input("OpenAI API Key", type="password", value=os.getenv("OPENAI_API_KEY", ""))
@@ -108,7 +98,6 @@ with st.sidebar:
         wipe_session_data()
         st.rerun()
 
-# --- MAIN TWO-COLUMN WORKSPACE ---
 col1, col2 = st.columns([1.1, 1])
 
 with col1:
@@ -117,10 +106,9 @@ with col1:
         "Paste or type your draft here:",
         key="doc_text",
         height=400,
-        placeholder="Enter your text here. Clicking 'GRAMMARTIZE ME' on the right will automatically update this draft..."
+        placeholder="Enter your text here. Clicking 'GRAMMARTIZE ME' on the right will automatically update this draft...",
     )
 
-    # Downloadable Word & PDF Exports
     if st.session_state.doc_text.strip():
         dl1, dl2 = st.columns(2)
         with dl1:
@@ -139,17 +127,15 @@ with col1:
                 mime="application/pdf",
                 use_container_width=True,
             )
-
 with col2:
     st.subheader("Analysis & Rewriting")
     tab_read, tab_gram, tab_para, tab_fact = st.tabs([
         "📊 Readability",
         "✅ Grammar",
         "🔄 Paraphrase",
-        "🔍 Fact-Check"
+        "🔍 Fact-Check",
     ])
 
-    # 1. READABILITY TAB (Hemingway Style + GRAMMARTIZE ME)
     with tab_read:
         current_text = st.session_state.doc_text.strip()
         if current_text:
@@ -200,7 +186,7 @@ with col2:
                                     {"role": "user", "content": current_text},
                                 ],
                             )
-                            st.session_state.read_suggestion = res.choices.message.content
+                            st.session_state.read_suggestion = res.choices[0].message.content
             with b2:
                 st.button(
                     "GRAMMARTIZE ME",
@@ -216,7 +202,6 @@ with col2:
         else:
             st.info("Start typing on the left to see live readability metrics and sentence highlights.")
 
-    # 2. GRAMMAR TAB (Grammarly Style + GRAMMARTIZE ME)
     with tab_gram:
         b1, b2 = st.columns(2)
         with b1:
@@ -243,134 +228,104 @@ with col2:
                                 {"role": "user", "content": st.session_state.doc_text},
                             ],
                         )
-                        data = json.loads(res.choices.message.content)
-st.session_state.gram_suggestion = data.get("corrected_text", "")
-st.session_state.gram_report = data.get("explanations", "")
-with b2:
-st.button(
-"GRAMMARTIZE ME",
-key="gm_gram",
-disabled=not bool(st.session_state.gram_suggestion),
-on_click=apply_to_document,
-args=(st.session_state.gram_suggestion,),
-use_container_width=True,
-)
-if st.session_state.gram_report:
-st.markdown("Suggested Corrections:")
-st.markdown(st.session_state.gram_report)
-with st.expander("Preview Corrected Full Text"):
-st.write(st.session_state.gram_suggestion)
-# 3. PARAPHRASE TAB (QuillBot Style + Custom Tone Presets + GRAMMARTIZE ME)
-with tab_para:
-tone_preset = st.selectbox(
-"Select Rewriting Preset:",
-[
-"Standard / Fluent",
-"Formal / Executive",
-"Concise / Punchy",
-"Academic / Scholarly",
-"Empathetic & Warm",
-"Persuasive / Sales",
-"Custom Tone...",
-],
-)
-custom_tone = ""
-if tone_preset == "Custom Tone...":
-custom_tone = st.text_input("Describe your custom tone (e.g., 'Witty, 8th-grade reading level, bulleted'):")
-active_tone = custom_tone if (tone_preset == "Custom Tone..." and custom_tone.strip()) else tone_preset
-b1, b2 = st.columns(2)
-with b1:
-if st.button("Paraphrase Text", type="primary", use_container_width=True):
-if not openai_key:
-st.error("Enter your OpenAI API key in the sidebar.")
-elif not st.session_state.doc_text.strip():
-st.warning("Enter some text on the left first.")
-else:
-with st.spinner(f"Rewriting in {active_tone} mode..."):
-client = OpenAI(api_key=openai_key)
-res = client.chat.completions.create(
-model="gpt-4o-mini",
-messages=[
-{
-"role": "system",
-"content": (
-f"Rewrite the user's text in a '{active_tone}' tone while preserving "
-"the core facts and meaning. Output ONLY the rewritten text."
-),
-},
-{"role": "user", "content": st.session_state.doc_text},
-],
-)
-st.session_state.para_suggestion = res.choices.message.content
-with b2:
-st.button(
-"GRAMMARTIZE ME",
-key="gm_para",
-disabled=not bool(st.session_state.para_suggestion),
-on_click=apply_to_document,
-args=(st.session_state.para_suggestion,),
-use_container_width=True,
-)
-if st.session_state.para_suggestion:
-st.text_area("Paraphrased Preview:", value=st.session_state.para_suggestion, height=230)
-# 4. FACT-CHECK TAB (SerpApi + OpenAI + GRAMMARTIZE ME)
-with tab_fact:
-claim = st.text_input("Enter a specific claim from your text to verify via Google Search:")
-b1, b2 = st.columns(2)
-with b1:
-if st.button("Verify & Suggest Fix", type="primary", use_container_width=True):
-if not serpapi_key or not openai_key:
-st.error("Enter both your OpenAI and SerpApi keys in the sidebar.")
-elif not claim.strip():
-st.warning("Enter a claim to verify.")
-elif not st.session_state.doc_text.strip():
-st.warning("Make sure your full document is in the left box so we can update it.")
-else:
-with st.spinner("Searching Google via SerpApi..."):
-search_params = {"q": claim, "api_key": serpapi_key, "num": 3}
-search_res = requests.get("serpapi.com", params=search_params).json()
-organic = search_res.get("organic_results", [])
-sources = [
-{"title": r.get("title", ""), "link": r.get("link", ""), "snippet": r.get("snippet", "")}
-for r in organic
-]
-client = OpenAI(api_key=openai_key)
-verdict = client.chat.completions.create(
-model="gpt-4o-mini",
-response_format={"type": "json_object"},
-messages=[
-{
-"role": "system",
-"content": (
-"You are a fact-checking editor. Compare the user's claim against the search results. "
-"Return a JSON object with two keys: "
-"'report' (markdown stating Supported, Contradicted, or Inconclusive with a brief explanation and links) "
-"and 'revised_document' (the user's full document updated to reflect accurate facts based on the search results)."
-),
-},
-{
-"role": "user",
-"content": (
-f"Claim to check: {claim}\n\n"
-f"Search Results: {json.dumps(sources)}\n\n"
-f"Full Document:\n{st.session_state.doc_text}"
-),
-},
-],
-)
-fact_data = json.loads(verdict.choices.message.content)
-st.session_state.fact_report = fact_data.get("report", "")
-st.session_state.fact_suggestion = fact_data.get("revised_document", "")
-with b2:
-st.button(
-"GRAMMARTIZE ME",
-key="gm_fact",
-disabled=not bool(st.session_state.fact_suggestion),
-on_click=apply_to_document,
-args=(st.session_state.fact_suggestion,),
-use_container_width=True,
-)
-if st.session_state.fact_report:
-st.markdown(st.session_state.fact_report)
-with st.expander("Preview Fact-Corrected Document"):
-st.write(st.session_state.fact_suggestion)
+                        data = json.loads(res.choices[0].message.content)
+                        st.session_state.gram_suggestion = data.get("corrected_text", "")
+                        st.session_state.gram_report = data.get("explanations", "")
+        with b2:
+            st.button(
+                "GRAMMARTIZE ME",
+                key="gm_gram",
+                disabled=not bool(st.session_state.gram_suggestion),
+                on_click=apply_to_document,
+                args=(st.session_state.gram_suggestion,),
+                use_container_width=True,
+            )
+
+        if st.session_state.gram_report:
+            st.markdown("**Suggested Corrections:**")
+            st.markdown(st.session_state.gram_report)
+            with st.expander("Preview Corrected Full Text"):
+                st.write(st.session_state.gram_suggestion)
+
+    with tab_para:
+        tone_preset = st.selectbox(
+            "Select Rewriting Preset:",
+            [
+                "Standard / Fluent",
+                "Formal / Executive",
+                "Concise / Punchy",
+                "Academic / Scholarly",
+                "Empathetic & Warm",
+                "Persuasive / Sales",
+                "Custom Tone...",
+            ],
+        )
+        custom_tone = ""
+        if tone_preset == "Custom Tone...":
+            custom_tone = st.text_input("Describe your custom tone (e.g., 'Witty, 8th-grade reading level, bulleted'):")
+
+        active_tone = custom_tone if (tone_preset == "Custom Tone..." and custom_tone.strip()) else tone_preset
+
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("Paraphrase Text", type="primary", use_container_width=True):
+                if not openai_key:
+                    st.error("Enter your OpenAI API key in the sidebar.")
+                elif not st.session_state.doc_text.strip():
+                    st.warning("Enter some text on the left first.")
+                else:
+                    with st.spinner(f"Rewriting in {active_tone} mode..."):
+                        client = OpenAI(api_key=openai_key)
+                        res = client.chat.completions.create(
+                            model="gpt-4o-mini",
+                            messages=[
+                                {
+                                    "role": "system",
+                                    "content": (
+                                        f"Rewrite the user's text in a '{active_tone}' tone while preserving "
+                                        "the core facts and meaning. Output ONLY the rewritten text."
+                                    ),
+                                },
+                                {"role": "user", "content": st.session_state.doc_text},
+                            ],
+                        )
+                        st.session_state.para_suggestion = res.choices[0].message.content
+        with b2:
+            st.button(
+                "GRAMMARTIZE ME",
+                key="gm_para",
+                disabled=not bool(st.session_state.para_suggestion),
+                on_click=apply_to_document,
+                args=(st.session_state.para_suggestion,),
+                use_container_width=True,
+            )
+
+        if st.session_state.para_suggestion:
+            st.text_area("Paraphrased Preview:", value=st.session_state.para_suggestion, height=230)
+
+    with tab_fact:
+        claim = st.text_input("Enter a specific claim from your text to verify via Google Search:")
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("Verify & Suggest Fix", type="primary", use_container_width=True):
+                if not serpapi_key or not openai_key:
+                    st.error("Enter both your OpenAI and SerpApi keys in the sidebar.")
+                elif not claim.strip():
+                    st.warning("Enter a claim to verify.")
+                elif not st.session_state.doc_text.strip():
+                    st.warning("Make sure your full document is in the left box so we can update it.")
+                else:
+                    with st.spinner("Searching Google via SerpApi..."):
+                        search_params = {"q": claim, "api_key": serpapi_key, "num": 3}
+                        search_res = requests.get("https://serpapi.com", params=search_params).json()
+                        organic = search_res.get("organic_results", [])
+                        sources = [
+                            {"title": r.get("title", ""), "link": r.get("link", ""), "snippet": r.get("snippet", "")}
+                            for r in organic
+                        ]
+
+                        client = OpenAI(api_key=openai_key)
+                        verdict = client.chat.completions.create(
+                            model="gpt-4o-mini",
+                            response_format={"type": "json_object"},
+                            messages=[
