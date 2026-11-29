@@ -16,7 +16,7 @@ with st.sidebar:
     openai_key = st.text_input("OpenAI API Key", type="password", value=os.getenv("OPENAI_API_KEY", ""))
     serpapi_key = st.text_input("SerpApi Key", type="password", value=os.getenv("SERPAPI_API_KEY", ""))
     st.divider()
-    st.markdown("**How to use:** Paste your text on the left, then choose an analysis tab on the right.")
+    st.markdown("**How to use:** Paste your text on the left, then choose a tool on the right.")
 
 # --- MAIN LAYOUT ---
 col1, col2 = st.columns([1.1, 1])
@@ -125,7 +125,11 @@ with col2:
                         "num": 3
                     }
                     search_res = requests.get("https://serpapi.com", params=search_params).json()
-                    snippets = [r.get("snippet", "") for r in search_res.get("organic_results", [])]
+                    organic = search_res.get("organic_results", [])
+                    sources = [
+                        {"title": r.get("title", ""), "link": r.get("link", ""), "snippet": r.get("snippet", "")}
+                        for r in organic
+                    ]
 
                     client = OpenAI(api_key=openai_key)
                     verdict = client.chat.completions.create(
@@ -133,9 +137,17 @@ with col2:
                         messages=[
                             {
                                 "role": "system",
-                                "content": "Compare the user's claim against the provided Google search snippets and state whether the claim is supported, contradicted, or inconclusive."
+                                "content": (
+                                    "Compare the user's claim against the provided Google search snippets. "
+                                    "State clearly whether the claim is Supported, Contradicted, or Inconclusive, "
+                                    "and briefly explain why."
+                                )
                             },
-                            {"role": "user", "content": f"Claim: {claim}\n\nSearch Results:\n{json.dumps(snippets)}"}
+                            {"role": "user", "content": f"Claim: {claim}\n\nSearch Results:\n{json.dumps(sources)}"}
                         ]
                     )
                     st.markdown(verdict.choices[0].message.content)
+                    if sources:
+                        st.markdown("**Sources Checked:**")
+                        for s in sources:
+                            st.markdown(f"- [{s['title']}]({s['link']})")
